@@ -157,12 +157,15 @@ static inline int handle_input_frame(sign_transaction_ctx_t *ctx,
     if (!buffer_seek_cur(cdata, tokens_len + INPUT_FRAME_SIGNATURE_LEN)) {
         return handler_err(ctx, SW_NOT_ENOUGH_DATA);
     }
-    // New input
+    uint32_t extension_len = 0;
     if (frame_index == 0) {
         // get extension length
-        uint32_t extension_len;
         CHECK_READ_PARAM(ctx, buffer_read_u32(cdata, &extension_len, BE));
+    }
+    CHECK_PARAMS_FINISHED(ctx, cdata);
 
+    // New input
+    if (frame_index == 0) {
         // Add new input. Should be switch if more ops added
         CHECK_CALL_RESULT_SW_OK(ctx,
                                 stx_operation_p2pk_add_input(&ctx->p2pk,
@@ -235,21 +238,15 @@ static inline int handle_output_tree_fee(sign_transaction_ctx_t *ctx, buffer_t *
 static inline int handle_output_tree_change(sign_transaction_ctx_t *ctx, buffer_t *cdata) {
     CHECK_PROPER_STATE(ctx, SIGN_TRANSACTION_STATE_APPROVED);
     uint8_t public_key[PUBLIC_KEY_LEN];
+    uint32_t path[MAX_BIP32_PATH];
+    uint8_t path_len = 0;
     // Should be switch if more ops added
-    CHECK_CALL_RESULT_SW_OK(ctx,
-                            read_bip32_path(cdata,
-                                            ctx->p2pk.transaction.ui.output.bip32_path.path,
-                                            &ctx->p2pk.transaction.ui.output.bip32_path.len));
-    CHECK_CALL_RESULT_SW_OK(ctx,
-                            bip32_public_key(ctx->p2pk.transaction.ui.output.bip32_path.path,
-                                             ctx->p2pk.transaction.ui.output.bip32_path.len,
-                                             public_key));
+    CHECK_CALL_RESULT_SW_OK(ctx, read_bip32_path(cdata, path, &path_len));
+    CHECK_PARAMS_FINISHED(ctx, cdata);
+    CHECK_CALL_RESULT_SW_OK(ctx, bip32_public_key(path, path_len, public_key));
     CHECK_CALL_RESULT_SW_OK(
         ctx,
-        stx_operation_p2pk_add_output_tree_change(&ctx->p2pk,
-                                                  ctx->p2pk.transaction.ui.output.bip32_path.path,
-                                                  ctx->p2pk.transaction.ui.output.bip32_path.len,
-                                                  public_key));
+        stx_operation_p2pk_add_output_tree_change(&ctx->p2pk, path, path_len, public_key));
     return show_output_screen_if_needed(ctx);
 }
 
@@ -267,8 +264,9 @@ static inline int handle_output_registers(sign_transaction_ctx_t *ctx, buffer_t 
     return show_output_screen_if_needed(ctx);
 }
 
-static inline int handle_sign_confirm(sign_transaction_ctx_t *ctx) {
+static inline int handle_sign_confirm(sign_transaction_ctx_t *ctx, buffer_t *cdata) {
     CHECK_PROPER_STATE(ctx, SIGN_TRANSACTION_STATE_APPROVED);
+    CHECK_PARAMS_FINISHED(ctx, cdata);
     // Should be switch if more ops added
     CHECK_CALL_RESULT_SW_OK(ctx, ui_stx_operation_p2pk_show_confirm_screen(&ctx->p2pk));
     return 0;
@@ -336,7 +334,7 @@ int handler_sign_transaction(buffer_t *cdata,
         case SIGN_TRANSACTION_SUBCOMMAND_CONFIRM:
             CHECK_COMMAND(ctx, CMD_SIGN_TRANSACTION);
             CHECK_SESSION(ctx, session_or_token);
-            return handle_sign_confirm(ctx);
+            return handle_sign_confirm(ctx, cdata);
         default:
             return handler_err(ctx, SW_WRONG_SUBCOMMAND);
     }

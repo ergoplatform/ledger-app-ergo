@@ -67,8 +67,7 @@ uint16_t stx_output_info_add_tree_chunk(sign_transaction_output_info_ctx_t* ctx,
         return SW_BAD_STATE;
     }
     if (STX_OUTPUT_INFO_TYPE(ctx) == SIGN_TRANSACTION_OUTPUT_INFO_TYPE_UNKNOWN) {
-        if (len == ERGO_TREE_P2PK_LEN && is_finished &&
-            ergo_tree_parse_p2pk(chunk, ctx->public_key)) {  // has public key
+        if (is_finished && ergo_tree_parse_p2pk(chunk, len, ctx->public_key)) {  // has public key
             STX_OUTPUT_SET_TYPE(ctx, SIGN_TRANSACTION_OUTPUT_INFO_TYPE_ADDRESS);
             STX_OUTPUT_SET_TREE_SET(ctx);
         } else if (len == ERGO_TREE_P2SH_LEN && is_finished &&
@@ -97,6 +96,9 @@ ergo_tx_serializer_box_result_e stx_output_info_add_token(sign_transaction_outpu
                                                           const uint8_t tn_id[static ERGO_ID_LEN],
                                                           uint64_t value) {
     uint8_t token_index = 0;
+    if (value == 0 || value > (uint64_t) INT64_MAX) {
+        return ERGO_TX_SERIALIZER_BOX_RES_ERR_BAD_TOKEN_VALUE;
+    }
     if (!IS_ELEMENT_FOUND(token_index = find_token_index(ctx->tokens_table, tn_id))) {
         return ERGO_TX_SERIALIZER_BOX_RES_ERR_BAD_TOKEN_ID;
     }

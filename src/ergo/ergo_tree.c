@@ -2,7 +2,18 @@
 #include <os.h>
 #include <string.h>
 #include "address.h"
+#include "../common/gve.h"
 #include "../common/rwbuffer.h"
+
+#define ERGO_TREE_HEADER_VERSION_MASK  0x07U
+#define ERGO_TREE_HEADER_SIZE_FLAG     0x08U
+#define ERGO_TREE_HEADER_CONST_SEG     0x10U
+#define ERGO_TREE_HEADER_RESERVED_MASK 0xE0U
+#define ERGO_TREE_MAX_VERSION          3U
+
+#define ERGO_SIGMA_PROP_TYPE_CODE        0x08U
+#define ERGO_PROVE_DLOG_OP_CODE          0xCDU
+#define ERGO_CONSTANT_PLACEHOLDER_OPCODE 0x73U
 
 static const uint8_t C_ERGO_TREE_P2PK_PREFIX[ERGO_TREE_P2PK_PREFIX_LEN] = {0x00, 0x08, 0xcd};
 
@@ -45,15 +56,85 @@ void ergo_tree_generate_p2pk(const uint8_t raw_public_key[static PUBLIC_KEY_LEN]
     rw_buffer_write_bytes(&out, raw_public_key + 1, 32);
 }
 
-bool ergo_tree_parse_p2pk(const uint8_t tree[ERGO_TREE_P2PK_LEN],
+bool ergo_tree_parse_p2pk(const uint8_t* tree,
+                          size_t len,
                           uint8_t public_key[static COMPRESSED_PUBLIC_KEY_LEN]) {
-    if (memcmp(tree, PIC(C_ERGO_TREE_P2PK_PREFIX), ERGO_TREE_P2PK_PREFIX_LEN) != 0) {
+    if (tree == NULL || len < ERGO_TREE_P2PK_LEN) {
         return false;
     }
-    if (tree[ERGO_TREE_P2PK_PREFIX_LEN] != 0x02 && tree[ERGO_TREE_P2PK_PREFIX_LEN] != 0x03) {
+
+    buffer_t buf;
+    buffer_init(&buf, tree, len);
+
+    uint8_t header = 0;
+    if (!buffer_read_u8(&buf, &header)) {
         return false;
     }
-    memmove(public_key, tree + ERGO_TREE_P2PK_PREFIX_LEN, COMPRESSED_PUBLIC_KEY_LEN);
+    if ((header & ERGO_TREE_HEADER_RESERVED_MASK) != 0) {
+        return false;
+    }
+
+    uint8_t version = header & ERGO_TREE_HEADER_VERSION_MASK;
+    if (version > ERGO_TREE_MAX_VERSION) {
+        return false;
+    }
+
+    bool has_size = (header & ERGO_TREE_HEADER_SIZE_FLAG) != 0;
+    bool has_constants = (header & ERGO_TREE_HEADER_CONST_SEG) != 0;
+    if (version >= 1 && !has_size) {
+        return false;
+    }
+
+    if (has_size) {
+        uint32_t body_size = 0;
+        if (gve_get_u32(&buf, &body_size) != GVE_OK) {
+            return false;
+        }
+        if (body_size != buffer_data_len(&buf)) {
+            return false;
+        }
+    }
+
+    bool expect_placeholder = false;
+    if (has_constants) {
+        uint32_t const_count = 0;
+        if (gve_get_u32(&buf, &const_count) != GVE_OK) {
+            return false;
+        }
+        if (const_count == 1) {
+            expect_placeholder = true;
+        } else if (const_count != 0) {
+            return false;
+        }
+    }
+
+    uint8_t prop_prefix[2];
+    if (!buffer_read_bytes(&buf, prop_prefix, sizeof(prop_prefix)) ||
+        prop_prefix[0] != ERGO_SIGMA_PROP_TYPE_CODE || prop_prefix[1] != ERGO_PROVE_DLOG_OP_CODE) {
+        return false;
+    }
+
+    uint8_t pk[COMPRESSED_PUBLIC_KEY_LEN];
+    if (!buffer_read_bytes(&buf, pk, sizeof(pk))) {
+        return false;
+    }
+    if (pk[0] != 0x02 && pk[0] != 0x03) {
+        return false;
+    }
+
+    if (expect_placeholder) {
+        uint8_t placeholder[2];
+        if (!buffer_read_bytes(&buf, placeholder, sizeof(placeholder)) ||
+            placeholder[0] != ERGO_CONSTANT_PLACEHOLDER_OPCODE || placeholder[1] != 0x00) {
+            return false;
+        }
+    }
+
+    if (buffer_data_len(&buf) != 0) {
+        return false;
+    }
+
+    memmove(public_key, pk, COMPRESSED_PUBLIC_KEY_LEN);
     return true;
 }
 

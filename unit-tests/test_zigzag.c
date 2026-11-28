@@ -40,56 +40,56 @@ static void test_zigzag_encode_i32_min(void **state) {
     (void) state;
 
     int32_t val = INT32_MIN;
-    assert_int_equal(zigzag_encode_i32(val), (int32_t) 4294967295);
+    assert_int_equal(zigzag_encode_i32(val), 4294967295ULL);
 }
 
 static void test_zigzag_encode_i32_max(void **state) {
     (void) state;
 
     int32_t val = INT32_MAX;
-    assert_int_equal(zigzag_encode_i32(val), (int32_t) 4294967294);
+    assert_int_equal(zigzag_encode_i32(val), 4294967294ULL);
 }
 
 static void test_zigzag_encode_i64_zero(void **state) {
     (void) state;
 
     int64_t val = 0;
-    assert_int_equal(zigzag_encode_i64(val), (int64_t) 0);
+    assert_int_equal(zigzag_encode_i64(val), 0ULL);
 }
 
 static void test_zigzag_encode_i64_minus_one(void **state) {
     (void) state;
 
     int64_t val = -1;
-    assert_int_equal(zigzag_encode_i64(val), (int64_t) 1);
+    assert_int_equal(zigzag_encode_i64(val), 1ULL);
 }
 
 static void test_zigzag_encode_i64_one(void **state) {
     (void) state;
 
     int64_t val = 1;
-    assert_int_equal(zigzag_encode_i64(val), (int64_t) 2);
+    assert_int_equal(zigzag_encode_i64(val), 2ULL);
 }
 
 static void test_zigzag_encode_i64(void **state) {
     (void) state;
 
     int64_t val = -12345678901;
-    assert_int_equal(zigzag_encode_i64(val), (int64_t) 24691357801);
+    assert_int_equal(zigzag_encode_i64(val), 24691357801ULL);
 }
 
 static void test_zigzag_encode_i64_min(void **state) {
     (void) state;
 
     int64_t val = INT64_MIN;
-    assert_int_equal(zigzag_encode_i64(val), (int64_t) 18446744073709551615ull);
+    assert_int_equal(zigzag_encode_i64(val), 18446744073709551615ULL);
 }
 
 static void test_zigzag_encode_i64_max(void **state) {
     (void) state;
 
     int64_t val = INT64_MAX;
-    assert_int_equal(zigzag_encode_i64(val), (int64_t) 18446744073709551614ull);
+    assert_int_equal(zigzag_encode_i64(val), 18446744073709551614ULL);
 }
 
 static void test_zigzag_decode_i32_zero(void **state) {

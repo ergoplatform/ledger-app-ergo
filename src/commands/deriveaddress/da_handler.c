@@ -17,6 +17,7 @@
 #include "../../helpers/response.h"
 #include "../../helpers/session_id.h"
 #include "../../ergo/address.h"
+#include "../../ergo/network_id.h"
 
 #define COMMAND_ERROR_HANDLER handler_err
 #include "../../helpers/cmd_macros.h"
@@ -50,6 +51,10 @@ int handler_derive_address(buffer_t *cdata, bool display, bool has_access_token)
     }
     CHECK_PARAMS_FINISHED(ctx, cdata);
 
+    if (!network_id_is_supported(network_type)) {
+        return handler_err(ctx, SW_BAD_NET_TYPE_VALUE);
+    }
+
     if (!bip32_path_validate(bip32_path,
                              bip32_path_len,
                              BIP32_HARDENED(44),
@@ -63,7 +68,7 @@ int handler_derive_address(buffer_t *cdata, bool display, bool has_access_token)
     }
 
     if (!ergo_address_from_pubkey(network_type, public_key, ctx->raw_address)) {
-        return res_error(SW_ADDRESS_GENERATION_FAILED);
+        return handler_err(ctx, SW_ADDRESS_GENERATION_FAILED);
     }
 
     if (!display && is_known_application(access_token, app_connected_app_id())) {

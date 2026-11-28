@@ -93,6 +93,10 @@ ergo_tx_serializer_box_result_e ergo_tx_serializer_box_init(
     cx_blake2b_t* hash) {
     memset(context, 0, sizeof(ergo_tx_serializer_box_context_t));
 
+    if (value == 0 || value > (uint64_t) INT64_MAX) {
+        return res_error(context, ERGO_TX_SERIALIZER_BOX_RES_ERR_BAD_TOKEN_VALUE);
+    }
+
     if (tokens_count > TOKEN_MAX_COUNT) {
         return res_error(context, ERGO_TX_SERIALIZER_BOX_RES_ERR_TOO_MANY_TOKENS);
     }
@@ -206,7 +210,7 @@ ergo_tx_serializer_box_result_e ergo_tx_serializer_box_add_tokens(
             }
         } else {
             if (!buffer_read_u32(input, &token_id.index, BE)) {
-                return ERGO_TX_SERIALIZER_BOX_RES_ERR_BAD_TOKEN_INDEX;
+                return res_error(context, ERGO_TX_SERIALIZER_BOX_RES_ERR_BAD_TOKEN_INDEX);
             }
             // index should be inside table
             if (token_id.index >= table->distinct_tokens_count) {
@@ -225,7 +229,7 @@ ergo_tx_serializer_box_result_e ergo_tx_serializer_box_add_tokens(
         }
 
         // reading value
-        if (!buffer_read_u64(input, &value, BE)) {
+        if (!buffer_read_u64(input, &value, BE) || value == 0 || value > (uint64_t) INT64_MAX) {
             return res_error(context, ERGO_TX_SERIALIZER_BOX_RES_ERR_BAD_TOKEN_VALUE);
         }
         rw_buffer_empty(&buffer);

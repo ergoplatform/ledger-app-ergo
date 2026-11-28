@@ -24,24 +24,18 @@ ergo_tx_serializer_input_result_e stx_amounts_add_input_token(
 ergo_tx_serializer_box_result_e stx_amounts_add_output(sign_transaction_amounts_ctx_t *ctx,
                                                        ergo_tx_serializer_box_type_e type,
                                                        uint64_t value) {
-    switch (type) {
-        case ERGO_TX_SERIALIZER_BOX_TYPE_CHANGE: {
-            if (!checked_sub_u64(ctx->value, value, &ctx->value)) {  // decrease TX out value.
-                return ERGO_TX_SERIALIZER_BOX_RES_ERR_U64_OVERFLOW;
-            }
-            break;
+    if (value == 0 || value > (uint64_t) INT64_MAX) {
+        return ERGO_TX_SERIALIZER_BOX_RES_ERR_BAD_TOKEN_VALUE;
+    }
+    uint64_t sum = 0;
+    if (!checked_add_u64(ctx->outputs_erg_sum, value, &sum) || sum > ctx->inputs_erg_sum) {
+        return ERGO_TX_SERIALIZER_BOX_RES_ERR_U64_OVERFLOW;
+    }
+    ctx->outputs_erg_sum = sum;
+    if (type == ERGO_TX_SERIALIZER_BOX_TYPE_FEE) {
+        if (!checked_add_u64(ctx->fee, value, &ctx->fee)) {  // add value to fee.
+            return ERGO_TX_SERIALIZER_BOX_RES_ERR_U64_OVERFLOW;
         }
-        case ERGO_TX_SERIALIZER_BOX_TYPE_FEE:
-            if (!checked_sub_u64(ctx->value, value, &ctx->value)) {  // decrease TX out value.
-                return ERGO_TX_SERIALIZER_BOX_RES_ERR_U64_OVERFLOW;
-            }
-            if (!checked_add_u64(ctx->fee, value, &ctx->fee)) {  // add value to fee.
-                return ERGO_TX_SERIALIZER_BOX_RES_ERR_U64_OVERFLOW;
-            }
-            break;
-        case ERGO_TX_SERIALIZER_BOX_TYPE_TREE:
-            // Do nothing
-            break;
     }
     return ERGO_TX_SERIALIZER_BOX_RES_OK;
 }

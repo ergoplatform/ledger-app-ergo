@@ -202,6 +202,66 @@ static void test_gve_put_i64(void **state) {
     assert_memory_equal(tmp, expected, sizeof(expected));
 }
 
+static void test_gve_get_u64_max(void **state) {
+    (void) state;
+
+    uint8_t tmp[10] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01};
+    BUFFER_FROM_ARRAY(buf, tmp, sizeof(tmp));
+    uint64_t val = 0;
+    assert_int_equal(gve_get_u64(&buf, &val), GVE_OK);
+    assert_int_equal(val, UINT64_MAX);
+}
+
+static void test_gve_get_u64_tenth_byte_overflow(void **state) {
+    (void) state;
+
+    uint8_t tmp[10] = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02};
+    BUFFER_FROM_ARRAY(buf, tmp, sizeof(tmp));
+    uint64_t val = 123;
+    assert_int_equal(gve_get_u64(&buf, &val), GVE_ERR_INT_TO_BIG);
+    assert_int_equal(val, 0);
+}
+
+static void test_gve_get_u64_too_many_bytes(void **state) {
+    (void) state;
+
+    uint8_t tmp[11] = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01};
+    BUFFER_FROM_ARRAY(buf, tmp, sizeof(tmp));
+    uint64_t val = 123;
+    assert_int_equal(gve_get_u64(&buf, &val), GVE_ERR_INT_TO_BIG);
+    assert_int_equal(val, 0);
+
+    uint8_t tmp2[11] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x81, 0x01};
+    BUFFER_FROM_ARRAY(buf2, tmp2, sizeof(tmp2));
+    val = 123;
+    assert_int_equal(gve_get_u64(&buf2, &val), GVE_ERR_INT_TO_BIG);
+    assert_int_equal(val, 0);
+}
+
+static void test_gve_get_u64_truncated(void **state) {
+    (void) state;
+
+    uint8_t tmp[1] = {0x80};
+    BUFFER_FROM_ARRAY(buf, tmp, sizeof(tmp));
+    uint64_t val = 123;
+    assert_int_equal(gve_get_u64(&buf, &val), GVE_ERR_DATA_SIZE);
+    assert_int_equal(val, 0);
+}
+
+static void test_gve_i32_roundtrip_extremes(void **state) {
+    (void) state;
+
+    int32_t values[] = {INT32_MIN, INT32_MAX, INT32_MIN + 1, INT32_MAX - 1, -1, 0, 1};
+    for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
+        uint8_t tmp[5] = {0};
+        RW_BUFFER_FROM_ARRAY_EMPTY(wbuf, tmp, sizeof(tmp));
+        assert_int_equal(gve_put_i32(&wbuf, values[i]), GVE_OK);
+        int32_t decoded = 0;
+        assert_int_equal(gve_get_i32(&wbuf.read, &decoded), GVE_OK);
+        assert_int_equal(decoded, values[i]);
+    }
+}
+
 int main() {
     const struct CMUnitTest tests[] = {cmocka_unit_test(test_gve_get_u8),
                                        cmocka_unit_test(test_gve_get_i8),
@@ -211,6 +271,10 @@ int main() {
                                        cmocka_unit_test(test_gve_get_u32),
                                        cmocka_unit_test(test_gve_get_i32),
                                        cmocka_unit_test(test_gve_get_u64),
+                                       cmocka_unit_test(test_gve_get_u64_max),
+                                       cmocka_unit_test(test_gve_get_u64_tenth_byte_overflow),
+                                       cmocka_unit_test(test_gve_get_u64_too_many_bytes),
+                                       cmocka_unit_test(test_gve_get_u64_truncated),
                                        cmocka_unit_test(test_gve_get_i64),
                                        cmocka_unit_test(test_gve_put_u8),
                                        cmocka_unit_test(test_gve_put_i8),
@@ -218,6 +282,7 @@ int main() {
                                        cmocka_unit_test(test_gve_put_i16),
                                        cmocka_unit_test(test_gve_put_u32),
                                        cmocka_unit_test(test_gve_put_i32),
+                                       cmocka_unit_test(test_gve_i32_roundtrip_extremes),
                                        cmocka_unit_test(test_gve_put_u64),
                                        cmocka_unit_test(test_gve_put_i64)};
 

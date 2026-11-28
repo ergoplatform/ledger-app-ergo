@@ -66,7 +66,7 @@ int ui_display_address(derive_address_ctx_t* ctx,
                               bip32_path_len,
                               ctx->bip32_path,
                               MEMBER_SIZE(derive_address_ctx_t, bip32_path))) {
-        return res_error(SW_BIP32_BAD_PATH);
+        return send_error(SW_BIP32_BAD_PATH);
     }
 
     int n_pairs = 0;

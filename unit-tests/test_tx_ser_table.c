@@ -104,6 +104,22 @@ static void test_ergo_tx_serializer_table_add_bad_token_id(void **state) {
     BUFFER_FROM_ARRAY(tokens, tokens_array, sizeof(tokens_array));
     assert_int_equal(ergo_tx_serializer_table_add(&context, &tokens),
                      ERGO_TX_SERIALIZER_TABLE_RES_ERR_BAD_TOKEN_ID);
+    assert_int_equal(tokens_table.count, 1);
+}
+
+static void test_ergo_tx_serializer_table_add_duplicate_token_id(void **state) {
+    (void) state;
+
+    ergo_tx_serializer_table_context_t context;
+    uint8_t tokens_count = 2;
+    token_table_t tokens_table = {0};
+    ergo_tx_serializer_table_init(&context, tokens_count, &tokens_table);
+    uint8_t tokens_array[ERGO_ID_LEN * 2];
+    memset(tokens_array, 0x01, sizeof(tokens_array));
+    BUFFER_FROM_ARRAY(tokens, tokens_array, sizeof(tokens_array));
+    assert_int_equal(ergo_tx_serializer_table_add(&context, &tokens),
+                     ERGO_TX_SERIALIZER_TABLE_RES_ERR_BAD_TOKEN_ID);
+    assert_int_equal(tokens_table.count, 1);
 }
 
 static void test_ergo_tx_serializer_table_add_more_data(void **state) {
@@ -174,6 +190,7 @@ int main() {
         cmocka_unit_test(test_ergo_tx_serializer_table_add),
         cmocka_unit_test(test_ergo_tx_serializer_table_add_too_many_tokens),
         cmocka_unit_test(test_ergo_tx_serializer_table_add_bad_token_id),
+        cmocka_unit_test(test_ergo_tx_serializer_table_add_duplicate_token_id),
         cmocka_unit_test(test_ergo_tx_serializer_table_add_more_data),
         cmocka_unit_test(test_ergo_tx_serializer_table_hash),
         cmocka_unit_test(test_ergo_tx_serializer_table_hash_bad_hash)};
