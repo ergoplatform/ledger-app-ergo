@@ -127,10 +127,12 @@ bool ui_stx_add_output_screens(sign_transaction_ui_output_confirm_ctx_t* ctx,
     int pair_index = *output_screen;
 
     for (int i = 0; i < info_screen_count; i++) {
-        ui_stx_display_output_state(i,
-                                    pair_mem_title[pair_index],
-                                    pair_mem_text[pair_index],
-                                    (void*) ctx);
+        if (ui_stx_display_output_state(i,
+                                        pair_mem_title[pair_index],
+                                        pair_mem_text[pair_index],
+                                        (void*) ctx) != SW_OK) {
+            return false;
+        }
         pair_index++;
     }
 
@@ -193,10 +195,12 @@ bool ui_stx_add_transaction_screens(sign_transaction_ui_sign_confirm_ctx_t* ctx,
     int pair_index = *output_screen;
 
     for (int i = 0; i < pairs_count; i++) {
-        ui_stx_display_tx_state(i,
-                                pair_mem_title[pair_index],
-                                pair_mem_text[pair_index],
-                                (void*) ctx);
+        if (ui_stx_display_tx_state(i,
+                                    pair_mem_title[pair_index],
+                                    pair_mem_text[pair_index],
+                                    (void*) ctx) != SW_OK) {
+            return false;
+        }
 
         pair_index++;
     }

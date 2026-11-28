@@ -10,7 +10,8 @@
 
 typedef struct {
     uint64_t fee;
-    uint64_t value;
+    uint64_t inputs_erg_sum;
+    uint64_t outputs_erg_sum;
     int64_t tokens[TOKEN_MAX_COUNT];
     token_table_t tokens_table;
 } sign_transaction_amounts_ctx_t;
@@ -20,8 +21,19 @@ static inline void stx_amounts_init(sign_transaction_amounts_ctx_t *ctx) {
 }
 
 static inline uint16_t stx_amounts_add_input(sign_transaction_amounts_ctx_t *ctx, uint64_t value) {
-    // Add input amount to the stored value
-    return checked_add_u64(ctx->value, value, &ctx->value) ? SW_OK : SW_U64_OVERFLOW;
+    if (value == 0 || value > (uint64_t) INT64_MAX) {
+        return SW_BAD_TOKEN_VALUE;
+    }
+    uint64_t sum = 0;
+    if (!checked_add_u64(ctx->inputs_erg_sum, value, &sum) || sum > (uint64_t) INT64_MAX) {
+        return SW_U64_OVERFLOW;
+    }
+    ctx->inputs_erg_sum = sum;
+    return SW_OK;
+}
+
+static inline bool stx_amounts_is_erg_balanced(const sign_transaction_amounts_ctx_t *ctx) {
+    return ctx->inputs_erg_sum == ctx->outputs_erg_sum;
 }
 
 ergo_tx_serializer_input_result_e stx_amounts_add_input_token(

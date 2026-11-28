@@ -419,6 +419,9 @@ uint16_t ui_stx_operation_p2pk_show_output_confirm_screen(
                         SIGN_TRANSACTION_OPERATION_P2PK_STATE_TX_FINISHED);
 
     if (is_blind_signing_tx(&ctx->transaction.ui.output)) {
+#ifdef HAVE_BAGL
+        bool already_blind_signing = (ctx->blind_signing_required != 0);
+#endif
         ctx->blind_signing_required = 1;
 
 #ifdef HAVE_BAGL
@@ -434,7 +437,7 @@ uint16_t ui_stx_operation_p2pk_show_output_confirm_screen(
             }
 
             return SW_OK;
-        } else {
+        } else if (!already_blind_signing) {
             // blind signing screen
             ui_add_screen(&ux_stx_blind_signing_step, &signtx_screen);
         }
@@ -503,6 +506,9 @@ static NOINLINE uint16_t ui_stx_operation_p2pk_show_tx_screen(uint8_t index,
 
 uint16_t ui_stx_operation_p2pk_show_confirm_screen(sign_transaction_operation_p2pk_ctx_t *ctx) {
     CHECK_PROPER_STATE(ctx, SIGN_TRANSACTION_OPERATION_P2PK_STATE_TX_FINISHED);
+    if (!stx_amounts_is_erg_balanced(&ctx->amounts)) {
+        return handler_err(ctx, SW_BAD_STATE);
+    }
     ctx->state = SIGN_TRANSACTION_OPERATION_P2PK_STATE_FINALIZED;
 
     if (!ui_stx_add_transaction_screens(&ctx->ui_confirm,

@@ -46,7 +46,9 @@ uint16_t ui_stx_display_output_state(uint8_t screen, char* title, char* text, vo
                 }
             } else {  // Token Value
                 snprintf(title, title_len, "Token [%d] Raw Value", (int) (screen / 2) + 1);
-                format_u64(text, text_len, ctx->output->tokens[token_idx]);
+                if (!format_u64(text, text_len, ctx->output->tokens[token_idx])) {
+                    return SW_BUFFER_ERROR;
+                }
             }
             break;
         }
@@ -91,10 +93,14 @@ uint16_t ui_stx_display_tx_state(uint8_t screen, char* title, char* text, void* 
             int64_t value = ctx->amounts->tokens[token_idx];
             if (value < 0) {  // output > inputs
                 STRING_ADD_STATIC_TEXT(text, text_len, "Minting: ");
-                format_u64(text, text_len, -value);
+                if (!format_u64(text, text_len, (uint64_t) 0 - (uint64_t) value)) {
+                    return SW_BUFFER_ERROR;
+                }
             } else {  // inputs > outputs
                 STRING_ADD_STATIC_TEXT(text, text_len, "Burning: ");
-                format_u64(text, text_len, value);
+                if (!format_u64(text, text_len, (uint64_t) value)) {
+                    return SW_BUFFER_ERROR;
+                }
             }
         }
     }

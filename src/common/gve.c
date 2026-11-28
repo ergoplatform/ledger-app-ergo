@@ -58,19 +58,23 @@ gve_result_e gve_get_i64(buffer_t *buffer, int64_t *val) {
 
 gve_result_e gve_get_u64(buffer_t *buffer, uint64_t *val) {
     *val = 0;
+    uint64_t result = 0;
     uint8_t byte = 0;
-    size_t shift = 0;
-    gve_result_e res = GVE_ERR_DATA_SIZE;
-    while (shift < 64) {
-        if ((res = gve_get_u8(buffer, &byte)) != GVE_OK) break;
-        *val |= (uint64_t) (byte & 0x7F) << shift;
-        if ((byte & 0x80) == 0) {
-            res = GVE_OK;
-            break;
+    for (size_t shift = 0; shift < 64; shift += 7) {
+        gve_result_e res = gve_get_u8(buffer, &byte);
+        if (res != GVE_OK) {
+            return res;
         }
-        shift += 7;
+        if (shift == 63 && byte > 1) {
+            return GVE_ERR_INT_TO_BIG;
+        }
+        result |= (uint64_t) (byte & 0x7FU) << shift;
+        if ((byte & 0x80U) == 0) {
+            *val = result;
+            return GVE_OK;
+        }
     }
-    return res;
+    return GVE_ERR_INT_TO_BIG;
 }
 
 gve_result_e gve_put_u64(rw_buffer_t *buffer, uint64_t val) {

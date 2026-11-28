@@ -246,6 +246,7 @@ static void test_ergo_tx_serializer_input_add_context_extension(void **state) {
     BUFFER_FROM_ARRAY(chunk, chunk_array, sizeof(chunk_array));
     assert_int_equal(ergo_tx_serializer_input_add_context_extension(&context, &chunk),
                      ERGO_TX_SERIALIZER_INPUT_RES_OK);
+    assert_int_equal(buffer_data_len(&chunk), 0);
     assert_int_equal(context.context_extension_data_size, 0);
     uint8_t expected_hash[36] = {0xf1, 0xca, 0x1e, 0x06, 0x0a, 0xa1, 0x1f, 0x98, 0x9b,
                                  0x3d, 0x70, 0xec, 0x0e, 0x0c, 0x98, 0x7c, 0x95, 0x2e,
@@ -291,12 +292,53 @@ static void test_ergo_tx_serializer_input_add_context_extension_more_data(void *
     BUFFER_FROM_ARRAY(chunk, chunk_array, sizeof(chunk_array));
     assert_int_equal(ergo_tx_serializer_input_add_context_extension(&context, &chunk),
                      ERGO_TX_SERIALIZER_INPUT_RES_MORE_DATA);
+    assert_int_equal(buffer_data_len(&chunk), 0);
+}
+
+static void test_ergo_tx_serializer_input_init_zero_frames(void **state) {
+    (void) state;
+
+    ergo_tx_serializer_input_context_t context;
+    cx_blake2b_t hash;
+    blake2b_256_init(&hash);
+    assert_int_equal(
+        ergo_tx_serializer_input_init(&context, test_box_id, 0, 0, &test_tokens_table, &hash),
+        ERGO_TX_SERIALIZER_INPUT_RES_ERR_BAD_FRAME_INDEX);
+    assert_int_equal(context.state, ERGO_TX_SERIALIZER_INPUT_STATE_ERROR);
+}
+
+static void test_ergo_tx_serializer_input_add_tokens_invalid_amounts(void **state) {
+    (void) state;
+
+    // Zero token amount
+    {
+        ERGO_TX_SERIALIZER_INPUT_INIT(context);
+        uint8_t zero_token[40] = {0};
+        memset(zero_token, 0x01, ERGO_ID_LEN);
+        BUFFER_FROM_ARRAY(tokens, zero_token, sizeof(zero_token));
+        assert_int_equal(ergo_tx_serializer_input_add_tokens(&context, test_box_id, 0, &tokens),
+                         ERGO_TX_SERIALIZER_INPUT_RES_ERR_BAD_TOKEN_VALUE);
+        assert_int_equal(context.state, ERGO_TX_SERIALIZER_INPUT_STATE_ERROR);
+    }
+
+    // Amount > INT64_MAX
+    {
+        ERGO_TX_SERIALIZER_INPUT_INIT(context);
+        uint8_t overflow_token[40] = {0};
+        memset(overflow_token, 0x01, ERGO_ID_LEN);
+        overflow_token[ERGO_ID_LEN] = 0x80;
+        BUFFER_FROM_ARRAY(tokens, overflow_token, sizeof(overflow_token));
+        assert_int_equal(ergo_tx_serializer_input_add_tokens(&context, test_box_id, 0, &tokens),
+                         ERGO_TX_SERIALIZER_INPUT_RES_ERR_BAD_TOKEN_VALUE);
+        assert_int_equal(context.state, ERGO_TX_SERIALIZER_INPUT_STATE_ERROR);
+    }
 }
 
 int main() {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_ergo_tx_serializer_input_init),
         cmocka_unit_test(test_ergo_tx_serializer_input_init_bad_extension_size),
+        cmocka_unit_test(test_ergo_tx_serializer_input_init_zero_frames),
         cmocka_unit_test(test_ergo_tx_serializer_input_add_tokens),
         cmocka_unit_test(test_ergo_tx_serializer_input_add_tokens_empty_extension),
         cmocka_unit_test(test_ergo_tx_serializer_input_add_tokens_bad_state),
@@ -305,6 +347,7 @@ int main() {
         cmocka_unit_test(test_ergo_tx_serializer_input_add_tokens_bad_frame_index),
         cmocka_unit_test(test_ergo_tx_serializer_input_add_tokens_bad_token_id),
         cmocka_unit_test(test_ergo_tx_serializer_input_add_tokens_bad_token_value),
+        cmocka_unit_test(test_ergo_tx_serializer_input_add_tokens_invalid_amounts),
         cmocka_unit_test(test_ergo_tx_serializer_input_add_tokens_more_data),
         cmocka_unit_test(test_ergo_tx_serializer_input_add_context_extension),
         cmocka_unit_test(test_ergo_tx_serializer_input_add_context_extension_bad_state),

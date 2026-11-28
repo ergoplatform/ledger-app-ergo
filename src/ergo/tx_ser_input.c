@@ -21,6 +21,10 @@ ergo_tx_serializer_input_result_e ergo_tx_serializer_input_init(
     cx_blake2b_t* hash) {
     memset(context, 0, sizeof(ergo_tx_serializer_input_context_t));
 
+    if (token_frames_count == 0) {
+        return res_error(context, ERGO_TX_SERIALIZER_INPUT_RES_ERR_BAD_FRAME_INDEX);
+    }
+
     if (context_extension_data_size == 1 || context_extension_data_size > MAX_TX_DATA_PART_LEN) {
         return res_error(context, ERGO_TX_SERIALIZER_INPUT_RES_ERR_BAD_CONTEXT_EXTENSION_SIZE);
     }
@@ -58,7 +62,8 @@ ergo_tx_serializer_input_result_e ergo_tx_serializer_input_add_tokens(
         if (!buffer_read_bytes(tokens, token_id, ERGO_ID_LEN)) {
             return res_error(context, ERGO_TX_SERIALIZER_INPUT_RES_ERR_BAD_TOKEN_ID);
         }
-        if (!buffer_read_u64(tokens, &token_value, BE)) {
+        if (!buffer_read_u64(tokens, &token_value, BE) || token_value == 0 ||
+            token_value > (uint64_t) INT64_MAX) {
             return res_error(context, ERGO_TX_SERIALIZER_INPUT_RES_ERR_BAD_TOKEN_VALUE);
         }
         if (context->on_token_cb != NULL) {
@@ -105,6 +110,9 @@ ergo_tx_serializer_input_result_e ergo_tx_serializer_input_add_context_extension
     }
     if (!blake2b_update(context->hash, buffer_read_ptr(chunk), len)) {
         return res_error(context, ERGO_TX_SERIALIZER_INPUT_RES_ERR_HASHER);
+    }
+    if (!buffer_seek_cur(chunk, len)) {
+        return res_error(context, ERGO_TX_SERIALIZER_INPUT_RES_ERR_BUFFER);
     }
     context->context_extension_data_size -= len;
     if (context->context_extension_data_size == 0) {

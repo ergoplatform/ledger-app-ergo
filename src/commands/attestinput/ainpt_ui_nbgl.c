@@ -25,9 +25,9 @@ void ui_action_attest_input(bool approved) {
 int ui_display_access_token(uint32_t app_access_token, attest_input_ctx_t* context) {
     context->ui.app_token_value = app_access_token;
 
+    memset(sub_message, 0, APPLICATION_ID_SUBLEN);
     if (app_access_token != 0) {
         ui_application_id_screen(app_access_token, context->ui.app_token);
-        memset(sub_message, 0, APPLICATION_ID_SUBLEN);
         snprintf(sub_message, APPLICATION_ID_SUBLEN, "Application: 0x%08x", app_access_token);
     }
 
